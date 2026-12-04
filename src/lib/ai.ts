@@ -9,13 +9,20 @@ export interface ChatMessage {
 
 export type ModelKind = 'text' | 'vision'
 
-/** 部署基址（与 Vite `base` 一致），用于拼 API 路径 */
+/** 当前页面的 API 挂载基址；教师页面保留其班级前缀。 */
 export function appBase(): string {
   const raw = import.meta.env.BASE_URL || '/'
-  return raw.endsWith('/') ? raw.slice(0, -1) : raw
+  const base = raw.endsWith('/') ? raw.slice(0, -1) : raw
+  const pathname = window.location.pathname
+  const teacherPrefix = `${base}/_teacher/`
+  if (pathname.startsWith(teacherPrefix)) {
+    const segment = pathname.slice(teacherPrefix.length).split('/')[0]
+    if (segment) return `${base}/_teacher/${segment}`
+  }
+  return base
 }
 
-/** 后台 chat 接口绝对路径（含可配置基址） */
+/** 后台 chat 接口绝对路径（含当前挂载前缀） */
 export function chatApiUrl(): string {
   return `${appBase()}/api/chat`
 }
@@ -50,15 +57,14 @@ function normalizeContent(content: unknown): string {
   return ''
 }
 
-/**
- * 经本站 Node 后台调用模型（文本 / 图片）。
- * 模型端点与 Key 由部署者在后台配置，浏览器不再持有凭据。
- */
+/** 经本站 Node 后台在当前请求内调用平台模型。 */
 export async function callAI(
   messages: ChatMessage[],
   model: ModelKind = 'text',
   temperature = 0.7
 ): Promise<string> {
+  void model
+  void temperature
   const url = chatApiUrl()
 
   let res: Response
@@ -66,7 +72,7 @@ export async function callAI(
     res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model, messages, temperature, vision: model === 'vision' }),
+      body: JSON.stringify({ messages }),
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
